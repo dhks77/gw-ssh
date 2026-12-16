@@ -16,7 +16,7 @@ git 에 커밋되는 모든 산출물(코드, 문서, 설정, 커밋 메시지, 
 ### 예외 (스캔 제외)
 
 - `.gitignore` 에 포함돼 git 에 올라가지 않는 파일 (`.plans/`, 로컬 설정 파일 등)
-- git repo 밖 파일 (로컬 노트, 개인 설정)
+- 이 저장소 밖 파일 (로컬 노트, 개인 설정). 다른 git 저장소에 있어도 제외
 - 프로젝트가 정상적으로 다루는 공개 가능한 서비스명
 - 공개 OSS 이름
 
@@ -34,7 +34,7 @@ git 에 커밋되는 모든 산출물(코드, 문서, 설정, 커밋 메시지, 
 
 ### 훅 방어
 
-`.claude/hooks/no-identifying-info.py` 가 PreToolUse (Write/Edit/MultiEdit) 시 git 추적 대상 파일(gitignore 밖 + repo 안)에 대해 패턴을 스캔해 BLOCK.
+`.claude/hooks/no-identifying-info.py` 가 PreToolUse (Write/Edit/MultiEdit) 시 git 추적 대상 파일(gitignore 밖 + 이 저장소 안, 워크트리 포함)에 대해 패턴을 스캔해 BLOCK.
 
 - 패턴 정의: `.claude/patterns.json` 에서 로드. 이 파일이 없으면 훅은 no-op.
 - 팀원 환경 구축: 레포 clone 후 `.claude/patterns.example.json` 을 복사해 `.claude/patterns.json` 로 만들고 자기 조직의 실제 값으로 교체.
