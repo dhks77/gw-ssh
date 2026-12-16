@@ -10,6 +10,7 @@ SSH Gateway를 경유하여 원격 서버에 명령을 실행하고 파일을 �
 - Kerberos 인증 (kinit) 지원
 - 원격 명령어 타임아웃으로 프로세스 hang 방지
 - 호스트 허용 목록으로 접속 제한
+- 아이디·비밀번호를 macOS Keychain 에 암호화 저장
 
 ## 설치
 
@@ -25,9 +26,7 @@ npm link        # gw-ssh 명령어 글로벌 등록
 
 ```json
 {
-  "gatewayConnection": "user@gateway.example.com:22",
-  "gatewayPassword": "your-password",
-  "kinitPassword": "your-kerberos-password",
+  "gatewayConnection": "gateway.example.com:22",
   "allowedHosts": ["server1", "server2"],
   "commandTimeoutSec": 300,
   "serverInfo": {
@@ -38,6 +37,21 @@ npm link        # gw-ssh 명령어 글로벌 등록
   }
 }
 ```
+
+### 아이디·비밀번호 등록과 변경
+
+```bash
+gw-ssh credential
+```
+
+아이디, Gateway 비밀번호, Kerberos 비밀번호를 차례로 입력받아 macOS Keychain 에 저장합니다. 비밀번호가 바뀌었을 때도 같은 명령을 실행합니다.
+
+- Enter 를 누르면 기존 값을 유지합니다. Kerberos 비밀번호는 Gateway 와 같은 값을 쓰고 있었으면 새 Gateway 비밀번호를 따라갑니다
+- Kerberos 비밀번호에 - 를 입력하면 kinit 을 생략합니다
+- config.json 에 평문 아이디·비밀번호가 있으면 기존 값으로 읽어 Keychain 으로 옮기고 파일에서 제거합니다
+- 비밀번호 입력이 필요하므로 터미널에서 직접 실행합니다
+
+macOS 가 아니면 config.json 의 gatewayConnection 에 user@ 를 붙이고 gatewayPassword, kinitPassword 를 평문으로 적습니다.
 
 ### 설정 파일 경로 지정
 
@@ -53,9 +67,9 @@ gw-ssh -c /path/to/config.json <command>
 
 | 키 | 설명 | 기본값 |
 |---|---|---|
-| `gatewayConnection` | Gateway SSH 연결 (user@host:port) | 필수 |
-| `gatewayPassword` | Gateway SSH 비밀번호 | 필수 |
-| `kinitPassword` | Kerberos 인증 비밀번호 (미설정 시 kinit 생략) | - |
+| `gatewayConnection` | Gateway SSH 연결 (host:port 또는 user@host:port) | 필수 |
+| `gatewayPassword` | Gateway SSH 비밀번호 평문. Keychain 에 등록하면 쓰지 않음 | - |
+| `kinitPassword` | Kerberos 인증 비밀번호 평문. Keychain 에 등록하면 쓰지 않음 | - |
 | `allowedHosts` | 접속 허용 호스트 목록 | [] (모두 허용) |
 | `commandTimeoutSec` | 원격 명령어 타임아웃 (초). GNU timeout으로 래핑 | 300 |
 | `serverInfo` | 서버 메타 정보 (user, logPaths 등) | {} |
@@ -170,6 +184,8 @@ gw-ssh download server1,server2 /var/log/app.log -o ~/Downloads/
 gw-ssh config
 ```
 
+credentialSource 로 자격증명을 Keychain 에서 읽는지 config.json 평문에서 읽는지 표시합니다.
+
 ### 호스트 정보 조회
 
 호스트에 매칭되는 hostGroups 항목과 serverInfo 를 함께 출력합니다. Gateway 에 접속하지 않습니다.
@@ -191,7 +207,9 @@ gw-ssh status
 
 ## 보안
 
-- **config.json**에 민감한 정보(비밀번호)가 포함되므로 git에 커밋하지 마세요
+- 아이디·비밀번호는 `gw-ssh credential` 로 macOS Keychain 에 저장하세요. config.json 이나 백업본이 유출돼도 비밀번호가 나오지 않습니다
+- Keychain 은 파일 유출을 막지만, 로그인된 내 계정으로 실행되는 프로그램은 `security` 명령으로 값을 읽을 수 있습니다
+- **config.json**에는 내부 호스트 정보가 들어 있으므로 git에 커밋하지 마세요
 - `allowedHosts`로 접속 가능한 서버를 제한합니다
 - Base64 인코딩 + 셸 인젝션 방지 패턴으로 명령어 안전성 확보
 - 예외 발생 시에도 SSH 세션 자동 정리

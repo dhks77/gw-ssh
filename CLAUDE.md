@@ -12,16 +12,19 @@ Node.js CLI. `ssh2` 라이브러리로 Gateway 에 1회 연결하고, 그 위에
 src/
 ├── index.ts                 # commander.js 엔트리, 서브커맨드 등록, 시그널 핸들러
 ├── config.ts                # config.json 로드, Proxy 기반 lazy-load
+├── credentials.ts           # macOS Keychain 저장·조회 (/usr/bin/security 호출)
 ├── ssh.ts                   # 핵심: Gateway 연결, kinit, exec, SFTP, SCP
 ├── hostInfo.ts              # hostGroups 글롭 매칭·env 판정 (순수 함수, 접속 없음)
 ├── commands/info.ts         # info 서브커맨드 — 호스트별 매칭 hostGroups + serverInfo
 ├── commands/
 │   ├── exec.ts              # `exec` 서브커맨드
 │   ├── scp.ts               # `upload` / `download` 서브커맨드
+│   ├── credential.ts        # `credential` 서브커맨드 — 아이디·비밀번호 입력, Keychain 저장, 평문 제거
 │   └── config.ts            # `config` / `status` 서브커맨드
 └── __tests__/
     ├── integration.test.ts  # Vitest 통합 테스트 (실제 gateway 필요)
     ├── parallel.test.ts
+    ├── credentials.test.ts  # Keychain 저장·우선순위·평문 제거 단위 테스트 (security 는 목)
     └── hostInfo.test.ts     # 매칭 순서·env 판정 단위 테스트
 ```
 
@@ -95,7 +98,7 @@ finally { disconnect(); }
 
 ### Kerberos 패스워드
 
-`config.kinitPassword` 가 비어있으면 kinit 전체 skip. 설정돼 있으면 `pty: true` 로 `kinit` 실행하고 `Password` 프롬프트에 비밀번호 투입.
+`config.kerberos.password` 가 비어있으면 kinit 전체 skip. 설정돼 있으면 `pty: true` 로 `kinit` 실행하고 `Password` 프롬프트에 비밀번호 투입.
 
 ### 타임아웃
 
@@ -107,7 +110,15 @@ finally { disconnect(); }
 
 - `config` 는 `new Proxy({}, ...)` — 첫 속성 접근 시 파일 읽기
 - 경로 우선순위: `setConfigPath()` → `CONFIG_FILE` 환경변수 → 없으면 에러
-- `gatewayConnection: "user@host:port"` 형태 문자열을 정규식으로 파싱해 `{host, port, username}` 반환
+- `gatewayConnection` 은 `host:port` 또는 `user@host:port` 를 정규식으로 파싱
+
+### 자격증명
+
+- Keychain 항목 하나(서비스 `gw-ssh`, 계정 `host:port`)에 아이디와 두 비밀번호를 JSON → base64 로 담는다. `security -w` 는 ASCII 가 아닌 값을 hex 로 출력해 원문과 구분되지 않는다
+- Keychain 값이 config.json 평문보다 우선한다. 평문은 macOS 외 환경과 미등록 상태를 위한 경로다
+- 저장은 `security -i` 의 stdin 으로 넘긴다. 인자로 넘기면 `ps` 에 비밀번호가 보인다
+- `config.credentials`, `gateway.username/password`, `kerberos.password` 는 getter 다. 첫 접근에서만 Keychain 을 읽으므로 `info` 는 Keychain 이 잠겨 있어도 동작한다
+- `credential` 은 저장 후 다시 읽어 일치할 때만 config.json 의 평문을 제거한다
 
 ## 테스트
 
@@ -117,7 +128,7 @@ finally { disconnect(); }
 npm test    # vitest run
 ```
 
-단위 테스트는 아직 없음. `runWithConcurrency` 같은 순수 함수는 유닛 테스트 가능.
+hostInfo, parallel, credentials 는 gateway 없이 도는 단위 테스트다. 파일을 지정해 실행한다: `npx vitest run src/__tests__/credentials.test.ts`
 
 ## 확장 가이드
 

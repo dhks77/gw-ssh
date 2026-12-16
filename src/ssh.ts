@@ -33,6 +33,9 @@ export function isHostAllowed(host: string): boolean {
 function connectGateway(): Promise<Client> {
   if (gatewayClient) return Promise.resolve(gatewayClient);
   if (gatewayClientPromise) return gatewayClientPromise;
+  if (!config.gateway.username || !config.gateway.password) {
+    return Promise.reject(new Error("Gateway 아이디·비밀번호가 없습니다. gw-ssh credential 로 등록하세요."));
+  }
 
   gatewayClientPromise = new Promise((resolve, reject) => {
     const conn = new Client();
