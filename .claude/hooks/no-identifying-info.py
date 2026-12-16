@@ -6,8 +6,8 @@ PreToolUse 훅: git 에 커밋될 파일에 작성자/회사/팀 특징이 담�
 
 스코프:
 - Write / Edit / MultiEdit 대상 파일
-- 해당 파일이 git repo 안에 있고 .gitignore 대상이 아닐 때만 검사
-- repo 밖 또는 gitignore 대상은 skip (로컬 노트, Claude 설정, .plans/ 등)
+- 해당 파일이 이 저장소(워크트리 포함) 안에 있고 .gitignore 대상이 아닐 때만 검사
+- 다른 저장소를 포함한 이 저장소 밖 파일과 gitignore 대상은 skip (로컬 노트, Claude 설정, .plans/ 등)
 
 금지 패턴은 `.claude/patterns.json` (gitignored) 에서 로드한다.
 이 파일이 없으면 훅은 no-op (통과). 팀원은 레포 clone 후
@@ -89,19 +89,25 @@ def extract_final_content(inp: dict) -> tuple[str, str]:
     return tool, current
 
 
-def is_in_git_repo(file_path: str) -> bool:
-    path = Path(file_path)
-    parent = str(path.parent if path.parent.exists() else Path.cwd())
+def git_common_dir(directory: Path) -> str | None:
+    """directory 가 속한 저장소의 .git 경로. 같은 저장소의 워크트리끼리는 값이 같다."""
+    while not directory.exists():
+        directory = directory.parent
     try:
         result = subprocess.run(
-            ["git", "-C", parent, "rev-parse", "--is-inside-work-tree"],
+            ["git", "-C", str(directory), "rev-parse", "--path-format=absolute", "--git-common-dir"],
             capture_output=True,
             text=True,
             timeout=3,
         )
-        return result.returncode == 0 and result.stdout.strip() == "true"
     except (subprocess.TimeoutExpired, FileNotFoundError):
-        return False
+        return None
+    return os.path.realpath(result.stdout.strip()) if result.returncode == 0 else None
+
+
+def is_in_this_repo(file_path: str) -> bool:
+    file_repo = git_common_dir(Path(file_path).absolute().parent)
+    return file_repo is not None and file_repo == git_common_dir(Path(__file__).resolve().parent)
 
 
 def is_gitignored(file_path: str) -> bool:
@@ -142,7 +148,7 @@ def main() -> None:
     if not fp:
         sys.exit(0)
 
-    if not is_in_git_repo(fp):
+    if not is_in_this_repo(fp):
         sys.exit(0)
     if is_gitignored(fp):
         sys.exit(0)
