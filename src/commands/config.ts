@@ -2,13 +2,20 @@ import { Command } from "commander";
 import { config } from "../config.js";
 import { testConnection, disconnect } from "../ssh.js";
 
+const CREDENTIAL_SOURCE_LABEL = {
+  keychain: "Keychain",
+  "config.json": "config.json 평문 — gw-ssh credential 로 옮기세요",
+  none: "없음 — gw-ssh credential 로 등록하세요",
+};
+
 export function registerConfigCommands(program: Command): void {
   program
     .command("config")
     .description("현재 설정 정보를 출력합니다")
     .action(() => {
       console.log(JSON.stringify({
-        gateway: `${config.gateway.username}@${config.gateway.host}:${config.gateway.port}`,
+        gateway: `${config.gateway.username || "(아이디 미등록)"}@${config.gateway.host}:${config.gateway.port}`,
+        credentialSource: CREDENTIAL_SOURCE_LABEL[config.credentials.source],
         allowedHosts: config.hosts.allowedHosts.length > 0
           ? config.hosts.allowedHosts
           : "(제한 없음)",
